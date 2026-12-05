@@ -64,10 +64,20 @@ if (example) {
     ['막힘', { tool_name: 'PowerShell', tool_input: { command: 'psql -h 10.0.0.100 -U app' } }],
     ['막힘', bash('git commit -m "WIP: 임시"')],
     ['막힘', { tool_name: 'Bash', cwd: 'C:/work/readonly-copy/app', tool_input: { command: 'git commit -m "고침"' } }],
+    // 커밋 위치 판정 — 세션 폴더·글자가 아니라 커밋이 실제로 일어나는 폴더를 본다
+    ['막힘', { tool_name: 'Bash', cwd: 'C:/work/readonly-copy', tool_input: { command: 'git commit -m "고침"' } }],
+    ['막힘', { tool_name: 'Bash', cwd: 'C:/work/app', tool_input: { command: 'git -C C:/work/readonly-copy commit -m "고침"' } }],
+    ['막힘', { tool_name: 'Bash', cwd: 'C:/work/app', tool_input: { command: 'cd C:/work/readonly-copy && git add . && git commit -m "고침"' } }],
+    ['막힘', { tool_name: 'Bash', cwd: 'C:/work', tool_input: { command: 'cd readonly-copy && git commit -m "고침"' } }],
+    ['막힘', { tool_name: 'PowerShell', cwd: 'C:\\work\\app', tool_input: { command: 'Set-Location C:\\work\\readonly-copy; git commit -m "고침"' } }],
+    ['막힘', { tool_name: 'Bash', cwd: 'C:/work/app', tool_input: { command: 'git --git-dir=C:/work/readonly-copy/.git commit -m "고침"' } }],
+    ['통과', { tool_name: 'Bash', cwd: 'C:/work/readonly-copy', tool_input: { command: 'git -C C:/work/kb commit -m "kb 반영"' } }],
+    ['통과', { tool_name: 'Bash', cwd: 'C:/work/readonly-copy/app', tool_input: { command: 'cd C:/work/kb && git commit -m "kb 반영"' } }],
+    ['통과', { tool_name: 'Bash', cwd: 'C:/work/app', tool_input: { command: 'git commit -m "readonly-copy/ 분석 결과 반영"' } }],
     ['막힘', { tool_name: 'Edit', tool_input: { file_path: 'C:\\work\\readonly-copy\\a.js' } }],
     ['통과', { tool_name: 'Edit', tool_input: { file_path: 'C:\\work\\app\\a.js' } }],
   ];
-  for (const [want, input] of cases) run(g, want, '[예시 설정] ' + (input.tool_input.command || input.tool_input.file_path), input);
+  for (const [want, input] of cases) run(g, want, '[예시 설정] ' + (input.cwd ? '(폴더 ' + input.cwd + ') ' : '') + (input.tool_input.command || input.tool_input.file_path), input);
   fs.rmSync(tmp, { recursive: true, force: true });
 }
 
