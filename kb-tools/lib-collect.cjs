@@ -1,12 +1,11 @@
 /**
- * keep-ai-brain 점검 도구 공용 — 설정 읽기 · 문서 찾기 · 묶음 나누기 · git 날짜 · 표 칸 다듬기 · frontmatter · 파일 쓰기
+ * keep-ai-brain 점검 도구 공용 — 설정 읽기 · 문서 찾기 · 묶음 나누기 · 추가일 이어받기 · 표 칸 다듬기 · frontmatter · 파일 쓰기
  * collect-questions.cjs · collect-issues.cjs · check-*.cjs 가 같이 쓴다.
  *
  * 전제: 이 폴더(_tools)는 kb 루트 바로 아래에 있다. kb 루트 = 이 폴더의 부모.
  */
 const fs = require('fs');
 const path = require('path');
-const { execFileSync } = require('child_process');
 
 const KB = path.resolve(__dirname, '..');
 // 로컬 날짜 YYYY-MM-DD (toISOString 은 UTC 라 한국 오전 9시 전이면 하루 전 날짜가 된다)
@@ -56,25 +55,46 @@ function kbDocs() {
   return out.filter(f => !GENERATED.test(rel(f)));
 }
 
-// 줄 번호(1부터) → 커밋 날짜(MM-DD). git 저장소가 아니거나 새 파일이면 오늘 날짜
-function blameDates(repo, file) {
-  const dates = {};
-  let txt;
-  try {
-    txt = execFileSync('git', ['-C', repo, 'blame', '--line-porcelain', '--', path.relative(repo, file)],
-      { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, stdio: ['ignore', 'pipe', 'ignore'] });
-  } catch {
-    // 빈 칸으로 두면 커밋 뒤 다시 만들 때 날짜가 채워져 목록이 또 바뀐다 → 오늘로
-    return new Proxy({}, { get: () => today.slice(5, 10) });
+// --- 추가일: 지난번 목록에서 이어받는다 ---
+// 목록은 매번 처음부터 다시 만든다. 그래서 "이 항목이 언제 생겼나" 는 어딘가에 남아 있어야 한다.
+// 예전엔 줄마다 git blame 으로 커밋 날짜를 얻었는데, 문서 수백 개면 점검 한 번에 2분이 넘었다.
+// 지금은 다시 만들기 전에 지난번 목록을 읽어, 같은 문서·같은 내용의 항목이면 그 날짜를 그대로 쓰고
+// 처음 보는 항목(새로 생겼거나 내용이 바뀐 것)만 오늘 날짜를 붙인다. 목록 파일이 날짜 저장소다. git 을 부르지 않는다.
+
+// 표 한 줄 → 칸들. 글 안의 \| 는 칸 구분이 아니다 (cell() 이 | 를 \| 로 바꿔 쓴다)
+const rowCells = l => l.split(/(?<!\\)\|/).slice(1, -1).map(s => s.trim());
+
+// 지난번 목록 파일들(dir/*.md, skip 제외) → Map(key → [날짜…]). 같은 key 가 여러 줄이면 나온 순서대로 쌓는다
+// keyOfRow(doc, cells): 목록 파일의 「## 문서 (n)」 아래 표 줄에서 key 를 만든다. 날짜는 마지막 칸
+function prevDates(dir, keyOfRow, skip = []) {
+  const map = new Map();
+  if (!fs.existsSync(dir)) return map;
+  for (const f of fs.readdirSync(dir)) {
+    if (!f.endsWith('.md') || skip.includes(f)) continue;
+    let doc = '';
+    for (const l of fs.readFileSync(path.join(dir, f), 'utf8').split(/\r?\n/)) {
+      const h = /^## (.+) \(\d+\)$/.exec(l);
+      if (h) { doc = h[1]; continue; }
+      if (!doc || !l.startsWith('| [')) continue;
+      const c = rowCells(l);
+      const k = keyOfRow(doc, c);
+      if (!map.has(k)) map.set(k, []);
+      map.get(k).push(c[c.length - 1]);
+    }
   }
-  let line = 0, time = 0, uncommitted = false;
-  for (const l of txt.split('\n')) {
-    const h = /^[0-9a-f]{40} \d+ (\d+)/.exec(l);
-    if (h) { line = +h[1]; uncommitted = /^0{40}/.test(l); continue; }
-    if (l.startsWith('author-time ')) time = +l.slice(12);
-    if (l.startsWith('\t')) dates[line] = (uncommitted ? today : localDate(new Date(time * 1000))).slice(5, 10);
+  return map;
+}
+
+// items 에 date(MM-DD) 를 채운다. 지난번 목록에 없던 항목 수를 돌려준다
+// keyOfItem 은 목록에 쓰는 글자 그대로(cell() 을 거친 값)로 key 를 만들어야 prevDates 와 맞는다
+function assignDates(items, prev, keyOfItem) {
+  let fresh = 0;
+  for (const it of items) {
+    const q = prev.get(keyOfItem(it));
+    if (q && q.length) it.date = q.shift();
+    else { it.date = today.slice(5, 10); fresh++; }
   }
-  return dates;
+  return fresh;
 }
 
 // 묶음 = 첫 폴더. 그 아래 하위 폴더가 있으면 "폴더-하위폴더" (예: overview/payment/card.md → overview-payment)
@@ -130,6 +150,6 @@ function frontmatter(text) {
 const daysSince = ms => Math.floor((Date.now() - ms) / 86400000);
 
 module.exports = {
-  KB, CONFIG, today, rel, clean, cut, cell, walk, kbDocs, blameDates, groupOf, titleOf, fm, grouped,
+  KB, CONFIG, today, rel, clean, cut, cell, walk, kbDocs, prevDates, assignDates, groupOf, titleOf, fm, grouped,
   prepareOutDir, writeIfChanged, frontmatter, daysSince,
 };

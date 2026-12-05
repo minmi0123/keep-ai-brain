@@ -18,7 +18,7 @@
  */
 const fs = require('fs');
 const path = require('path');
-const { KB, CONFIG, rel, clean, cut, cell, kbDocs, blameDates, groupOf, titleOf, fm: fmBase, grouped, prepareOutDir, writeIfChanged } = require('./lib-collect.cjs');
+const { KB, CONFIG, rel, clean, cut, cell, kbDocs, prevDates, assignDates, groupOf, titleOf, fm: fmBase, grouped, prepareOutDir, writeIfChanged } = require('./lib-collect.cjs');
 
 const OUT_DIR = path.join(KB, 'ops', 'issues');
 const OUT_SUMMARY = path.join(KB, 'ops', 'issues.md');
@@ -47,7 +47,6 @@ for (const file of kbDocs()) {
   const r = rel(file);
   const lines = fs.readFileSync(file, 'utf8').split(/\r?\n/);
   if (!lines.some(l => ISSUE_HEADING.test(l))) continue;
-  const dates = blameDates(KB, file);
   let level = 0, section = '', inFence = false;
   let table = null;   // 지금 읽는 표 {issue, whereCol, statusCol, gradeCol}
   lines.forEach((l, i) => {
@@ -65,7 +64,7 @@ for (const file of kbDocs()) {
       group: groupOf(r), doc: r, link: '../../' + r, line: i + 1, id, section,
       summary: summaryOf(content), where: cut(clean(where || ''), 80),
       status: clean(status || '') || ((STATUS_WORD.exec(content) || [])[1] || ''),
-      security: SECURITY.test(content), date: dates[i + 1] || '',
+      security: SECURITY.test(content),
     });
     if (!l.startsWith('|')) {
       table = null;
@@ -95,6 +94,14 @@ for (const file of kbDocs()) {
       (table.statusCol > 0 ? cells[table.statusCol] : '') || note);
   });
 }
+
+// --- 추가일 (지난번 목록에서 이어받기 — 묶음 폴더를 비우기 전에 읽는다) ---
+// key = 문서 + 번호 + 요약 칸 — 위치·상태 칸만 바뀐 것은 날짜를 유지한다. 보안 모음 파일은 칸 구성이 달라 뺀다
+const SEP = '\u0001';   // key 칸 구분 — 본문에 나올 일 없는 글자
+const idOfCell = c => (/^\[([^\]]+)\]\(/.exec(c) || [])[1] || '';   // "[L1](…#L22)" → L1
+const fresh = assignDates(items,
+  prevDates(OUT_DIR, (doc, c) => [doc, idOfCell(c[0]), c[1]].join(SEP), [SECURITY_FILE + '.md']),
+  it => [it.doc, it.id, cell(it.summary, SUMMARY_MAX)].join(SEP));
 
 // --- 쓰기 ---
 const fm = (title, summary) => fmBase(title, summary, ['이슈', '이슈대장', '자동생성']);
@@ -158,4 +165,4 @@ for (const g of order) {
 sum.push('| **합계** | **' + total + '** | **' + docsN + '** | **' + sec.length + '** | **' + items.filter(i => i.status).length + '** | |', '');
 changed += writeIfChanged(OUT_SUMMARY, sum.join('\n'));
 
-console.log('이슈 ' + total + '개, 문서 ' + docsN + ', 보안 키워드 ' + sec.length + ' → ' + rel(OUT_SUMMARY) + ' (바뀐 파일 ' + changed + ')');
+console.log('이슈 ' + total + '개(새 항목 ' + fresh + '), 문서 ' + docsN + ', 보안 키워드 ' + sec.length + ' → ' + rel(OUT_SUMMARY) + ' (바뀐 파일 ' + changed + ')');
