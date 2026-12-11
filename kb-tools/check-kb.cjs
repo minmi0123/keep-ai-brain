@@ -1,9 +1,11 @@
 #!/usr/bin/env node
 /**
- * kb 점검 — 깨진 링크 + frontmatter 누락 + CRLF + 크기 경고
+ * kb 점검 — 깨진 링크 + frontmatter 누락 + CRLF + 작성 규칙 + 크기 경고
  *
+ * 작성 규칙 문제(exit 1): 분류 폴더 문서에 '> 언제 읽나' 줄 없음(INDEX 작성 원칙 4),
+ * .ignore 에 자동 목록 폴더 없음(검색 결과가 원문과 목록에 두 번 걸린다).
  * 크기 경고(exit 코드 영향 없음): INDEX 한 줄 설명 글자 수 초과, INDEX·하위 목차(INDEX-*.md) 크기 초과,
- * 문서 크기 초과, INDEX 에 없는 문서. 기준값은 config.json 의 limits.
+ * 문서 크기 초과, INDEX 에 없는 문서, 같은 이름 파일이 두 폴더에(원칙 1·9). 기준값은 config.json 의 limits.
  *
  *   node _tools/check-kb.cjs                # kb 전체 점검 (kb 루트 = _tools 의 부모)
  *   node _tools/check-kb.cjs 다른/폴더      # 다른 폴더 점검
@@ -141,12 +143,41 @@ for (const file of files) {
   }
 }
 
+// --- 작성 규칙 (문제) · 같은 이름 (경고) — 분류 폴더의 지식 문서만 (자동 목록 제외) ---
+const GENERATED = /^ops\/(open-questions|issues)(\.md|\/)/;
+const docs = files.filter(f => CONFIG.kbDirs.some(d => rel(f).startsWith(d + '/')) && !GENERATED.test(rel(f)));
+const ruleIssues = [];
+const warns = [];
+if (doFm) {
+  // 원칙 4: INDEX 를 거치지 않고 검색으로 바로 연 문서도 "지금 읽을 문서인가" 를 첫 줄에서 판단하게
+  for (const f of docs) {
+    if (!/^> 언제 읽나/m.test(fs.readFileSync(f, 'utf8'))) ruleIssues.push("  '> 언제 읽나' 줄 없음: " + rel(f) + '  → 본문 첫 줄에 (작성 원칙 4)');
+  }
+  // 자동 목록은 원문 줄을 그대로 옮기므로 .ignore 에 없으면 검색 결과가 두 번 나온다
+  if (ROOT === KB_ROOT) {
+    let ignore = '';
+    try { ignore = fs.readFileSync(path.join(ROOT, '.ignore'), 'utf8'); } catch { /* 없음 */ }
+    const need = ['ops/open-questions/'].concat(CONFIG.issues.enabled ? ['ops/issues/'] : []);
+    const lacking = need.filter(p => !ignore.split(/\r?\n/).some(l => l.trim() === p));
+    if (lacking.length) ruleIssues.push('  .ignore 에 없음: ' + lacking.join(', ') + '  → 한 줄씩 더하기 (자동 목록이 검색에 두 번 걸림)');
+  }
+}
+// 원칙 1·9: 같은 파일명이 두 폴더에 있으면 이름 검색에 둘이 걸려 "어느 게 최신?" 을 매번 판단하게 된다
+const byName = {};
+for (const f of docs) (byName[path.basename(f)] ||= []).push(rel(f));
+for (const list of Object.values(byName)) {
+  if (list.length > 1) warns.push('  같은 이름 파일: ' + list.join(' · ') + '  → 하나로 합치거나 이름에 주제를 더 드러내기');
+}
+if (ruleIssues.length) {
+  console.log('== 작성 규칙');
+  ruleIssues.forEach(l => console.log(l));
+}
+
 // --- 크기 경고 (exit 코드에는 영향 없음) ---
 // AI 가 한 번에 못 읽는 크기가 되면 앞부분만 보고 판단하게 된다.
 const ROW_MAX = CONFIG.limits.indexRowChars;
 const DOC_MAX = CONFIG.limits.docKB * 1024;
 const INDEX_MAX = CONFIG.limits.indexKB * 1024;
-const warns = [];
 
 for (const file of files) {
   const size = fs.statSync(file).size;
@@ -195,9 +226,10 @@ console.log('');
 console.log('검사 대상 : ' + ROOT + '  (md ' + files.length + '개)');
 if (doLinks) console.log('깨진 링크 : ' + brokenCount + '건');
 if (doFm) console.log('frontmatter 문제 : ' + fmCount + '건');
+if (doFm) console.log('작성 규칙 문제 : ' + ruleIssues.length + '건');
 console.log('크기 경고 : ' + warns.length + '건 (exit 코드 영향 없음)');
 if (crlfCount) {
   console.log('CRLF 줄바꿈 : ' + crlfCount + '건' + (doFixEol ? ' (고침)' : ' — node ... --fix-eol 로 고칠 것'));
 }
 
-process.exit(brokenCount + fmCount + (doFixEol ? 0 : crlfCount) > 0 || brokenCollect ? 1 : 0);
+process.exit(brokenCount + fmCount + ruleIssues.length + (doFixEol ? 0 : crlfCount) > 0 || brokenCollect ? 1 : 0);

@@ -5,7 +5,9 @@
   "limits": {
     "docKB": 50,
     "indexKB": 40,
-    "indexRowChars": 150
+    "indexRowChars": 150,
+    "nearPct": 80,
+    "staleSourceDays": 90
   },
   "issues": {
     "enabled": false,

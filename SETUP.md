@@ -202,7 +202,7 @@ node "{KB}/_tools/check-brain.cjs"
 | `templates/CLAUDE.md` | `{CONFIG}/CLAUDE.md` 의 keep-ai-brain 절 | 바뀐 줄만 보여 주고 묻는다. 경로 표는 그대로 |
 | `templates/kb/*` · `templates/memory/*` · `templates/task/*` | — | 건드리지 않는다 (이미 사용자 데이터). 새 양식은 다음에 만드는 작업 폴더부터 |
 
-4. 확인: `node "{REPO}/hooks/test-guard.cjs" "{CONFIG}/hooks/keep-ai-brain/guard.mjs" --example` 가 전부 통과, `node "{KB}/_tools/check-brain.cjs"` 가 설치 때와 같은 결과. 보고는 "바꾼 파일 / 그대로 둔 파일 / 사용자에게 물은 것" 표로
+4. 확인: `node "{REPO}/hooks/test-guard.cjs" "{CONFIG}/hooks/keep-ai-brain/guard.mjs" --example` 가 전부 통과, `node "{KB}/_tools/check-brain.cjs"` 가 설치 때와 같은 결과 — 새 버전에 점검 항목이 늘었으면(예: 2026-12 `> 언제 읽나` 줄·`.ignore`) 새로 나온 문제는 실패가 아니다. 목록을 보여 주고 고칠지 묻는다. 보고는 "바꾼 파일 / 그대로 둔 파일 / 사용자에게 물은 것" 표로
 5. "Claude Code 를 새로 시작하세요" 라고 말한다 — 스킬·hook 은 새 세션부터 바뀐다
 
 ## 되돌리기

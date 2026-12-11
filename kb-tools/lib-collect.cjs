@@ -16,7 +16,7 @@ const today = localDate(new Date());
 const DEFAULTS = {
   kbDirs: ['overview', 'patterns', 'ops', 'trouble'],
   requiredFrontmatter: ['title', 'category', 'tags', 'summary', 'created', 'updated'],
-  limits: { docKB: 50, indexKB: 40, indexRowChars: 150 },
+  limits: { docKB: 50, indexKB: 40, indexRowChars: 150, nearPct: 80, staleSourceDays: 90 },
   issues: { enabled: false, heading: '결함|이슈', notHeading: '결함\\s*아님|이슈\\s*아님' },
   memory: { dir: '', indexFile: 'MEMORY.md', indexMaxLines: 150, indexRowChars: 150, fileKB: 8, staleProjectDays: 30 },
   tasks: { dir: '', handoffFile: '이어하기.md', historyFile: '이력.md', handoffKB: 20, staleDays: 14 },
