@@ -14,6 +14,11 @@
  *   - 큼: 이어하기.md 가 너무 큼 → 경위는 이력.md 로 옮기고 지금 상태만 남기기
  *   - kb 미반영: 완료인데 "kb 반영" 줄이 없음 → /kb-harvest 로 남길 것 남기기
  *   - 이력 없음: 이어하기는 있는데 이력.md 가 없음 (가벼운 일이면 무시해도 됨)
+ *
+ * 상태 파일 (선택, tasks.statusFile — 빈 문자열이면 끔): {"폴더명": "상태"} json 을 읽기만 한다.
+ *   완료 = 경고 없음(kb 미반영 포함) · 지속 = 낡음을 안 봄(늘 하는 일) · 대기 = 낡음을 tasks.waitStaleDays 로 · 그 밖·없음 = 그대로.
+ *   여기 적힌 상태가 이어하기의 "상태: 완료" 글자보다 먼저다. 상대 경로면 tasks.dir 기준.
+ *   왜: 남의 답을 기다리는 일·몇 달씩 이어지는 일이 매주 "낡음" 으로 떠서 진짜 잊힌 일이 묻혔다.
  */
 const fs = require('fs');
 const path = require('path');
@@ -39,6 +44,19 @@ const stripComments = t => t.replace(/<!--[\s\S]*?-->/g, '');
 
 const rows = [];   // {name, kind, msg}
 let active = 0, done = 0;
+
+// 상태 파일 — 못 읽으면 조용히 넘기지 않고 경고 한 줄 남기고 상태 없이 점검한다
+let picked = {};
+const statusPath = T.statusFile && !arg ? path.resolve(DIR, T.statusFile) : '';
+if (statusPath) {
+  try {
+    picked = JSON.parse(fs.readFileSync(statusPath, 'utf8').replace(/^\uFEFF/, ''));
+    if (!picked || typeof picked !== 'object' || Array.isArray(picked)) throw new Error('{"폴더명": "상태"} 모양이 아님');
+  } catch (e) {
+    picked = {};
+    rows.push({ name: '(상태 파일)', kind: '못 읽음', msg: statusPath + ' — 상태 없이 점검함 (' + String(e.message).split('\n')[0].replace(/\|/g, '/') + ')' });
+  }
+}
 const folders = fs.readdirSync(DIR, { withFileTypes: true }).filter(d => d.isDirectory() && !d.name.startsWith('.'));
 
 for (const d of folders) {
@@ -48,6 +66,9 @@ for (const d of folders) {
   const entries = fs.readdirSync(dir);
   if (!entries.length) continue;
 
+  const state = Object.hasOwn(picked, d.name) ? String(picked[d.name]) : '';
+  if (state === '완료') { done++; continue; }
+
   if (!fs.existsSync(handoff)) {
     rows.push({ name: d.name, kind: '이어하기 없음', msg: '파일 ' + entries.length + '개, ' + T.handoffFile + ' 없음 — 계속할 일이면 /compact-confirm 으로 만들기' });
     continue;
@@ -55,14 +76,15 @@ for (const d of folders) {
   const text = stripComments(fs.readFileSync(handoff, 'utf8'));
   const st = fs.statSync(handoff);
   const age = daysSince(st.mtimeMs);
-  const isDone = DONE.test(text);
+  const isDone = !state && DONE.test(text);
   if (isDone) {
     done++;
     if (!HARVESTED.test(text)) rows.push({ name: d.name, kind: 'kb 미반영', msg: '완료 표시는 있는데 "kb 반영:" 줄이 없음 — /kb-harvest 후 "kb 반영: 완료"(또는 "없음")' });
     continue;
   }
   active++;
-  if (age > T.staleDays) rows.push({ name: d.name, kind: '낡음', msg: T.handoffFile + ' ' + age + '일째 그대로 — 끝났으면 "상태: 완료", 아니면 갱신' });
+  const limit = state === '지속' ? Infinity : state === '대기' ? (T.waitStaleDays ?? T.staleDays) : T.staleDays;
+  if (age > limit) rows.push({ name: d.name, kind: '낡음', msg: T.handoffFile + ' ' + age + '일째 그대로' + (state ? ' (' + state + ')' : '') + ' — ' + (statusPath ? '끝났으면 상태 파일에서 "완료" 로' : '끝났으면 "상태: 완료"') + ', 아니면 갱신' });
   if (st.size > T.handoffKB * 1024) rows.push({ name: d.name, kind: '큼', msg: T.handoffFile + ' ' + (st.size / 1024).toFixed(1) + 'KB > ' + T.handoffKB + 'KB — 경위는 ' + T.historyFile + ' 로, 지금 상태만 남기기' });
   if (!fs.existsSync(history)) rows.push({ name: d.name, kind: '이력 없음', msg: T.historyFile + ' 없음 (가벼운 일이면 무시)' });
 }

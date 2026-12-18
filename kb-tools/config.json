@@ -27,6 +27,8 @@
     "handoffFile": "이어하기.md",
     "historyFile": "이력.md",
     "handoffKB": 20,
-    "staleDays": 14
+    "staleDays": 14,
+    "statusFile": "",
+    "waitStaleDays": 30
   }
 }

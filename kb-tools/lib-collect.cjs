@@ -19,7 +19,7 @@ const DEFAULTS = {
   limits: { docKB: 50, indexKB: 40, indexRowChars: 150, nearPct: 80, staleSourceDays: 90 },
   issues: { enabled: false, heading: '결함|이슈', notHeading: '결함\\s*아님|이슈\\s*아님' },
   memory: { dir: '', indexFile: 'MEMORY.md', indexMaxLines: 150, indexRowChars: 150, fileKB: 8, staleProjectDays: 30 },
-  tasks: { dir: '', handoffFile: '이어하기.md', historyFile: '이력.md', handoffKB: 20, staleDays: 14 },
+  tasks: { dir: '', handoffFile: '이어하기.md', historyFile: '이력.md', handoffKB: 20, staleDays: 14, statusFile: '', waitStaleDays: 30 },
 };
 function loadConfig() {
   let user = {};
@@ -106,7 +106,7 @@ const titleOf = g => g;
 
 // 옛 기록 문서 — {이름}_history.md·{이름}_history_{주제}.md·{이름}_pre-{사건}.md (INDEX 작성 원칙 10·11).
 // 지금 사실이 아니므로 질문 목록에 넣지 않는다. 질문이 지금도 유효하면 본문으로 옮긴다.
-const isHistory = r => /_(history|pre-)[^/]*.md$/.test(r);
+const isHistory = r => /_(history|pre-)[^/]*\.md$/.test(r);
 
 // --verbose: 묶음별 개수·파일 크기 — 묶음 파일이 커지는지 볼 때
 function printGroups(outDir, groups, order) {
