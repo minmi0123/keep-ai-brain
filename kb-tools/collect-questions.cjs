@@ -3,6 +3,7 @@
  * 미확인 질문 모으기 — kb 에 흩어진 [확인필요]·[추가확인필요]·[이미지 확인필요] 를 한 목록으로
  *
  *   node _tools/collect-questions.cjs
+ *   node _tools/collect-questions.cjs --verbose      묶음별 개수·파일 크기도 (묶음이 50KB 를 넘는지 볼 때)
  *
  * 만드는 것 (자동 생성 — 손으로 고치지 않는다):
  *   ops/open-questions.md            묶음별 개수 + 묶음 문서 링크
@@ -14,7 +15,7 @@
  */
 const fs = require('fs');
 const path = require('path');
-const { KB, rel, clean, cell, kbDocs, prevDates, assignDates, groupOf, titleOf, fm: fmBase, grouped, prepareOutDir, writeIfChanged } = require('./lib-collect.cjs');
+const { KB, rel, clean, cell, kbDocs, prevDates, assignDates, groupOf, titleOf, isHistory, printGroups, fm: fmBase, grouped, prepareOutDir, writeIfChanged } = require('./lib-collect.cjs');
 
 const OUT_DIR = path.join(KB, 'ops', 'open-questions');
 const OUT_SUMMARY = path.join(KB, 'ops', 'open-questions.md');
@@ -35,6 +36,8 @@ const TITLE_STYLE = /·\s*\[?추가\s?확인\s?필요\]?\s*$/;
 const items = [];   // {group, doc, link, line, section, text, date}
 for (const file of kbDocs()) {
   const r = rel(file);
+  // 옛 기록은 뺀다 — 본문에서 옮긴 줄이 원래 질문과 두 번 잡히고, 지난 사실에 대한 질문은 물을 일이 없다
+  if (isHistory(r)) continue;
   const lines = fs.readFileSync(file, 'utf8').split(/\r?\n/);
   if (!lines.some(l => MARK.test(l))) continue;
   let section = '', underQ = 0;   // underQ = '추가확인필요' 제목의 수준 (그 아래 목록 줄을 질문으로)
@@ -99,6 +102,7 @@ const sum = [fm('미확인 질문 목록', 'kb 의 [확인필요]·[추가확인
   '- 자동 생성 — 이 파일과 `open-questions/` 는 고치지 않는다. 다시 만들기: `node _tools/collect-questions.cjs`',
   '- 답을 받으면 **원래 자리**를 고친다: 태그를 지우고 답 + `(사용자 확인 MM-DD)`. 그다음 다시 만든다',
   '- 모으는 표시: `[추가확인필요…]`·`[확인필요…]`·`[이미지 확인필요…]`, 그리고 제목에 "추가확인필요" 가 든 절 아래 목록 줄. 태그 사용법 설명 줄은 뺀다',
+  '- `_history`·`_pre-` 문서(옛 기록)는 모으지 않는다 — 지금도 물을 질문이면 본문으로 옮긴다',
   '- 추가일 = 그 질문이 지금 내용으로 목록에 처음 잡힌 날(MM-DD). 내용을 고치면 고친 날로 바뀐다',
   '',
   '| 묶음 | 질문 | 문서 | 최근 추가일 |', '|---|---|---|---|'];
@@ -112,3 +116,4 @@ sum.push('| **합계** | **' + total + '** | **' + new Set(items.map(i => i.doc)
 changed += writeIfChanged(OUT_SUMMARY, sum.join('\n'));
 
 console.log('질문 ' + total + '개(새 항목 ' + fresh + '), 묶음 ' + order.length + '개 → ' + rel(OUT_SUMMARY) + ' (바뀐 파일 ' + changed + ')');
+if (process.argv.includes('--verbose')) printGroups(OUT_DIR, groups, order);

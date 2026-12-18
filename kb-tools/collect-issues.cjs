@@ -3,6 +3,7 @@
  * 이슈 대장 — kb 문서마다 흩어진 결함·이슈 표(E12·PQ15·A1 …)를 한 목록으로  (선택 기능: config.json issues.enabled)
  *
  *   node _tools/collect-issues.cjs
+ *   node _tools/collect-issues.cjs --verbose      묶음별 개수·파일 크기도
  *
  * 만드는 것 (자동 생성 — 손으로 고치지 않는다):
  *   ops/issues.md               묶음별 개수 · 보안 키워드 수 · 상태 표시 수
@@ -18,7 +19,7 @@
  */
 const fs = require('fs');
 const path = require('path');
-const { KB, CONFIG, rel, clean, cut, cell, kbDocs, prevDates, assignDates, groupOf, titleOf, fm: fmBase, grouped, prepareOutDir, writeIfChanged } = require('./lib-collect.cjs');
+const { KB, CONFIG, rel, clean, cut, cell, kbDocs, prevDates, assignDates, groupOf, titleOf, printGroups, fm: fmBase, grouped, prepareOutDir, writeIfChanged } = require('./lib-collect.cjs');
 
 const OUT_DIR = path.join(KB, 'ops', 'issues');
 const OUT_SUMMARY = path.join(KB, 'ops', 'issues.md');
@@ -166,3 +167,4 @@ sum.push('| **합계** | **' + total + '** | **' + docsN + '** | **' + sec.lengt
 changed += writeIfChanged(OUT_SUMMARY, sum.join('\n'));
 
 console.log('이슈 ' + total + '개(새 항목 ' + fresh + '), 문서 ' + docsN + ', 보안 키워드 ' + sec.length + ' → ' + rel(OUT_SUMMARY) + ' (바뀐 파일 ' + changed + ')');
+if (process.argv.includes('--verbose')) printGroups(OUT_DIR, groups, order);

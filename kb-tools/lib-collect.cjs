@@ -104,6 +104,19 @@ function groupOf(r) {
 }
 const titleOf = g => g;
 
+// 옛 기록 문서 — {이름}_history.md·{이름}_history_{주제}.md·{이름}_pre-{사건}.md (INDEX 작성 원칙 10·11).
+// 지금 사실이 아니므로 질문 목록에 넣지 않는다. 질문이 지금도 유효하면 본문으로 옮긴다.
+const isHistory = r => /_(history|pre-)[^/]*.md$/.test(r);
+
+// --verbose: 묶음별 개수·파일 크기 — 묶음 파일이 커지는지 볼 때
+function printGroups(outDir, groups, order) {
+  for (const g of order) {
+    const p = path.join(outDir, g + '.md');
+    const kb = fs.existsSync(p) ? (fs.statSync(p).size / 1024).toFixed(1) : '?';
+    console.log('  ' + g.padEnd(24) + String(groups[g].length).padStart(5) + '개  ' + kb + 'KB');
+  }
+}
+
 const fm = (title, summary, tags) => [
   '---', 'title: ' + title, 'category: ops', 'tags: [' + tags.join(', ') + ']',
   'summary: ' + summary, 'created: ' + today, 'updated: ' + today, '---', '',
@@ -150,6 +163,6 @@ function frontmatter(text) {
 const daysSince = ms => Math.floor((Date.now() - ms) / 86400000);
 
 module.exports = {
-  KB, CONFIG, today, rel, clean, cut, cell, walk, kbDocs, prevDates, assignDates, groupOf, titleOf, fm, grouped,
+  KB, CONFIG, today, rel, clean, cut, cell, walk, kbDocs, prevDates, assignDates, groupOf, titleOf, isHistory, printGroups, fm, grouped,
   prepareOutDir, writeIfChanged, frontmatter, daysSince,
 };

@@ -181,7 +181,10 @@ const INDEX_MAX = CONFIG.limits.indexKB * 1024;
 
 for (const file of files) {
   const size = fs.statSync(file).size;
-  if (size > DOC_MAX) warns.push('  문서 ' + Math.round(size / 1024) + 'KB > ' + CONFIG.limits.docKB + 'KB: ' + rel(file) + '  → 지금 상태 본문 / {이름}_history.md 로 나누기');
+  if (size <= DOC_MAX) continue;
+  // 자동 목록 묶음은 손으로 나눌 수 없다 — 묶음 = 분류 폴더(하위 폴더가 있으면 하위 폴더) 단위라 원문 쪽을 바꾼다
+  if (GENERATED.test(rel(file))) warns.push('  자동 목록 묶음 ' + Math.round(size / 1024) + 'KB > ' + CONFIG.limits.docKB + 'KB: ' + rel(file) + '  → 풀린 질문·이슈를 정리하거나, 원문 폴더를 하위 폴더로 나누기 (묶음별 크기: node _tools/collect-questions.cjs --verbose)');
+  else warns.push('  문서 ' + Math.round(size / 1024) + 'KB > ' + CONFIG.limits.docKB + 'KB: ' + rel(file) + '  → 지금 상태 본문 / {이름}_history.md 로 나누기');
 }
 
 // INDEX = 루트 INDEX.md + 영역 하위 목차 INDEX-*.md. 각각 크기 제한, 하위 목차는 INDEX.md 에서 링크
